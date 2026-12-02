@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Пиццерия Онлайн{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="top-inner">
+        <a href="/" class="logo">Пиццерия <span>Онлайн</span></a>
+        <div class="menu-links">
+            <a href="/" class="{{ 'active' if request.path == '/' else '' }}">Меню</a>
+            <a href="/cart" class="{{ 'active' if request.path == '/cart' else '' }}">Корзина (<span id="cart-count">0</span>)</a>
+            <a href="/orders" class="{{ 'active' if request.path == '/orders' else '' }}">Журнал заказов</a>
+        </div>
+    </div>
+</div>
+
+<div class="wrap">
+    {% block content %}{% endblock %}
+</div>
+
+<script>
+    function getCart() {
+        return JSON.parse(localStorage.getItem("pizza_cart") || "[]");
+    }
+
+    function saveCart(cart) {
+        localStorage.setItem("pizza_cart", JSON.stringify(cart));
+        updateBadge();
+    }
+
+    function updateBadge() {
+        const count = getCart().reduce((sum, item) => sum + item.quantity, 0);
+        document.getElementById("cart-count").textContent = count;
+    }
+
+    updateBadge();
+</script>
+{% block scripts %}{% endblock %}
+
+</body>
+</html>

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Журнал заказов{% endblock %}
+
+{% block content %}
+<h1 class="title">Журнал заказов</h1>
+
+<div class="stats">
+    <div class="stat-item">
+        <div class="small">Всего заказов</div>
+        <div class="stat-num">{{ total_orders }}</div>
+    </div>
+    <div class="stat-item">
+        <div class="small">Общая сумма</div>
+        <div class="stat-num">{{ total_revenue }} руб.</div>
+    </div>
+</div>
+
+{% if orders %}
+<div class="table-box">
+    <table class="orders-tbl">
+        <thead>
+            <tr>
+                <th>№</th>
+                <th>Дата</th>
+                <th>Клиент и адрес</th>
+                <th>Состав заказа</th>
+                <th>Сумма</th>
+                <th>Чат MAX</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for order in orders %}
+            <tr>
+                <td><b>#{{ order.id }}</b></td>
+                <td>{{ order.created_at }}</td>
+                <td>
+                    <div><b>{{ order.customer_name }}</b></div>
+                    <div class="small">{{ order.phone }}</div>
+                    <div class="small">{{ order.address }}</div>
+                    {% if order.comment %}
+                    <div class="note">Комментарий: {{ order.comment }}</div>
+                    {% endif %}
+                </td>
+                <td>
+                    <ul class="items-ul">
+                        {% for item in order.order_items %}
+                        <li>{{ item.pizza_name }} ({{ item.size }}) — {{ item.quantity }} шт.</li>
+                        {% endfor %}
+                    </ul>
+                </td>
+                <td><b>{{ order.total_price }} руб.</b></td>
+                <td>
+                    {% if order.max_sent %}
+                    <span class="tag tag-ok">Отправлен</span>
+                    {% else %}
+                    <span class="tag tag-err">Ошибка</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="no-orders">
+    <p>Заказов пока нет.</p>
+    <a href="/" class="btn" style="text-decoration: none;">Перейти к меню</a>
+</div>
+{% endif %}
+{% endblock %}

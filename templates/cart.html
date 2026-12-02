@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}Корзина и оформление заказа{% endblock %}
+
+{% block content %}
+<h1 class="title">Корзина и оформление заказа</h1>
+
+<div class="page-grid">
+    <!-- Левая колонка: список выбранных блюд и итоговая сумма -->
+    <div class="cart-box">
+        <div class="cart-top">
+            <h2>Выбранные позиции</h2>
+            <button type="button" class="clear-btn" onclick="clearCart()">Очистить корзину</button>
+        </div>
+
+        <div id="cart-list"></div>
+
+        <div class="total-row">
+            <span>Итого к оплате</span>
+            <span><span id="total-sum">0</span> руб.</span>
+        </div>
+
+        <a href="/" class="back-link">← Вернуться в меню и добавить ещё</a>
+    </div>
+
+    <!-- Правая колонка: форма ввода данных клиента -->
+    <div class="cart-box">
+        <h2 style="margin: 0 0 14px; font-size: 18px;">Данные для заказа</h2>
+
+        <form id="order-form" onsubmit="sendOrder(event)">
+            <div class="field">
+                <label for="customer_name">Имя *</label>
+                <input type="text" id="customer_name" placeholder="Иван Петров" maxlength="50">
+                <div class="hint">Только буквы, от 2 до 50 символов</div>
+                <div id="err-customer_name" class="err-text"></div>
+            </div>
+
+            <div class="field">
+                <label for="phone">Телефон *</label>
+                <input type="tel" id="phone" placeholder="+7 (999) 123-45-67" maxlength="18">
+                <div class="hint">Формат: +7 (XXX) XXX-XX-XX</div>
+                <div id="err-phone" class="err-text"></div>
+            </div>
+
+            <div class="field">
+                <label for="address">Адрес доставки или номер столика *</label>
+                <input type="text" id="address" placeholder="ул. Ленина, д. 10, кв. 5 или Столик 3" maxlength="150">
+                <div class="hint">Укажите улицу и дом или номер столика</div>
+                <div id="err-address" class="err-text"></div>
+            </div>
+
+            <div class="field">
+                <label for="comment">Комментарий для повара</label>
+                <textarea id="comment" rows="2" maxlength="250" placeholder="Например: без лука, соус отдельно"></textarea>
+                <div id="err-comment" class="err-text"></div>
+            </div>
+
+            <div id="err-cart" class="err-text" style="margin-bottom: 10px;"></div>
+
+            <button type="submit" id="send-btn" class="btn full-btn">
+                Оформить и отправить на кухню
+            </button>
+        </form>
+
+        <!-- Блок для вывода результата отправки заказа -->
+        <div id="status-msg" class="msg"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Автоматическое форматирование номера телефона при вводе
+    document.getElementById("phone").addEventListener("input", function (e) {
+        let nums = this.value.replace(/\D/g, "");
+        if (!nums || (e.inputType === "deleteContentBackward" && nums === "7")) {
+            this.value = "";
+            setErr("phone", "");
+            return;
+        }
+        if (nums[0] === "8" || nums[0] === "7") nums = nums.slice(1);
+        nums = nums.slice(0, 10);
+
+        let res = "+7";
+        if (nums.length > 0) res += " (" + nums.slice(0, 3);
+        if (nums.length >= 4) res += ") " + nums.slice(3, 6);
+        if (nums.length >= 7) res += "-" + nums.slice(6, 8);
+        if (nums.length >= 9) res += "-" + nums.slice(8, 10);
+
+        this.value = res;
+        setErr("phone", "");
+    });
+
+    // Сброс подсветки ошибки, когда пользователь начинает исправлять поле
+    ["customer_name", "address", "comment"].forEach(id => {
+        document.getElementById(id).addEventListener("input", () => setErr(id, ""));
+    });
+
+    // Показ или скрытие текста ошибки под полем формы
+    function setErr(field, text) {
+        const errBox = document.getElementById("err-" + field);
+        const input = document.getElementById(field);
+        if (errBox) {
+            errBox.textContent = text;
+            errBox.style.display = text ? "block" : "none";
+        }
+        if (input) input.classList.toggle("bad-input", Boolean(text));
+    }
+
+    // Изменение количества порций (+1 / -1) и удаление позиции при 0
+    function updateQty(index, diff) {
+        const cart = getCart();
+        cart[index].quantity += diff;
+        if (cart[index].quantity <= 0) cart.splice(index, 1);
+        saveCart(cart);
+        drawCart();
+    }
+
+    // Полная очистка корзины
+    function clearCart() {
+        saveCart([]);
+        drawCart();
+    }
+
+    // Отрисовка списка товаров и подсчёт общей стоимости
+    function drawCart() {
+        const cart = getCart();
+        const list = document.getElementById("cart-list");
+        const totalEl = document.getElementById("total-sum");
+
+        if (cart.length === 0) {
+            list.innerHTML = '<div class="empty">В корзине пока ничего нет.</div>';
+            totalEl.textContent = "0";
+            return;
+        }
+
+        let total = 0;
+        list.innerHTML = cart.map((item, i) => {
+            const sum = item.price * item.quantity;
+            total += sum;
+            return `
+                <div class="cart-row">
+                    <div>
+                        <div><b>${item.name}</b> (${item.variant})</div>
+                        <div class="small">${item.price} руб. x ${item.quantity} = ${sum} руб.</div>
+                    </div>
+                    <div class="qty">
+                        <button type="button" onclick="updateQty(${i}, -1)">-</button>
+                        <span>${item.quantity}</span>
+                        <button type="button" onclick="updateQty(${i}, 1)">+</button>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        totalEl.textContent = total;
+    }
+
+    // Проверка заполнения полей формы и наличия товаров перед отправкой
+    function checkForm(cart) {
+        ["cart", "customer_name", "phone", "address", "comment"].forEach(f => setErr(f, ""));
+        const name = document.getElementById("customer_name").value.trim();
+        const phone = document.getElementById("phone").value.trim();
+        const address = document.getElementById("address").value.trim();
+        let ok = true;
+
+        if (cart.length === 0) {
+            setErr("cart", "Добавьте хотя бы одну позицию из меню");
+            ok = false;
+        }
+        if (!/^[А-Яа-яЁёA-Za-z\s-]{2,50}$/.test(name)) {
+            setErr("customer_name", "Введите имя (только буквы, от 2 до 50 символов)");
+            ok = false;
+        }
+        if (!/^\+7 \(\d{3}\) \d{3}-\d{2}-\d{2}$/.test(phone)) {
+            setErr("phone", "Введите номер полностью в формате +7 (999) 123-45-67");
+            ok = false;
+        }
+        if (address.length < 5 || !/[А-Яа-яЁёA-Za-z]/.test(address) || !/\d/.test(address)) {
+            setErr("address", "Укажите улицу и номер дома или номер столика");
+            ok = false;
+        }
+        return ok;
+    }
+
+    // Отправка заказа на сервер (Flask) и вывод ответа пользователю
+    async function sendOrder(event) {
+        event.preventDefault();
+        const cart = getCart();
+        const msg = document.getElementById("status-msg");
+        const btn = document.getElementById("send-btn");
+        msg.style.display = "none";
+
+        if (!checkForm(cart)) return;
+
+        const body = {
+            customer_name: document.getElementById("customer_name").value.trim(),
+            phone: document.getElementById("phone").value.trim(),
+            address: document.getElementById("address").value.trim(),
+            comment: document.getElementById("comment").value.trim(),
+            items: cart.map(x => ({ id: x.id, variant: x.variant, quantity: x.quantity }))
+        };
+
+        btn.disabled = true;
+        btn.textContent = "Отправка...";
+
+        try {
+            const resp = await fetch("/api/order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+            const data = await resp.json();
+
+            if (resp.ok && data.status === "ok") {
+                msg.style.display = "block";
+                msg.className = data.max_sent ? "msg msg-ok" : "msg msg-warn";
+                msg.textContent = data.max_sent
+                    ? "Заказ №" + data.order_id + " оформлен и отправлен повару в чат MAX."
+                    : "Заказ №" + data.order_id + " сохранён в базе, но не отправлен в MAX (" + data.details + ").";
+                clearCart();
+                document.getElementById("order-form").reset();
+            } else if (data.errors) {
+                for (let field in data.errors) setErr(field, data.errors[field]);
+            } else {
+                msg.style.display = "block";
+                msg.className = "msg msg-err";
+                msg.textContent = "Не удалось оформить заказ.";
+            }
+        } catch (e) {
+            msg.style.display = "block";
+            msg.className = "msg msg-err";
+            msg.textContent = "Ошибка связи с сервером.";
+        }
+
+        btn.disabled = false;
+        btn.textContent = "Оформить и отправить на кухню";
+    }
+
+    // Первичная отрисовка корзины при открытии страницы
+    drawCart();
+</script>
+{% endblock %}

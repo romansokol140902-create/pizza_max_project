@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Меню — Онлайн-заказ{% endblock %}
+
+{% block content %}
+<div class="menu-header">
+    <h1 class="title">Меню</h1>
+    <div class="tabs">
+        <button type="button" class="tab active" onclick="filterMenu('Все', this)">Все</button>
+        {% for cat in categories %}
+        <button type="button" class="tab" onclick="filterMenu('{{ cat }}', this)">{{ cat }}</button>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="pizza-list">
+    {% for item in menu %}
+    <div class="pizza-card" data-category="{{ item.category }}">
+        <div>
+            <div class="img-box">
+                {% if item.image %}
+                <img src="/images/{{ item.image }}" alt="{{ item.name }}" class="item-img" onerror="this.style.display='none'">
+                {% endif %}
+            </div>
+            <div class="cat-label">{{ item.category }}</div>
+            <h3>{{ item.name }}</h3>
+            <p class="desc">{{ item.desc }}</p>
+        </div>
+        <div class="buy-row">
+            <select id="var-{{ item.id }}">
+                {% for label, add in item.variants.items() %}
+                <option value="{{ label }}" data-add="{{ add }}">{{ label }} — {{ item.price + add }} руб.</option>
+                {% endfor %}
+            </select>
+            <button
+                type="button"
+                class="btn"
+                data-id="{{ item.id }}"
+                data-name="{{ item.name }}"
+                data-price="{{ item.price }}"
+                onclick="addToCart(this)">
+                В корзину
+            </button>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function filterMenu(category, btn) {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        btn.classList.add("active");
+
+        document.querySelectorAll(".pizza-card").forEach(card => {
+            card.style.display = (category === "Все" || card.dataset.category === category) ? "flex" : "none";
+        });
+    }
+
+    function addToCart(btn) {
+        const id = Number(btn.dataset.id);
+        const sel = document.getElementById("var-" + id);
+        const variant = sel.value;
+        const price = Number(btn.dataset.price) + Number(sel.options[sel.selectedIndex].dataset.add);
+
+        const cart = getCart();
+        const found = cart.find(x => x.id === id && x.variant === variant);
+        if (found) {
+            found.quantity += 1;
+        } else {
+            cart.push({ id, name: btn.dataset.name, variant, price, quantity: 1 });
+        }
+
+        saveCart(cart);
+        btn.textContent = "Добавлено";
+        setTimeout(() => { btn.textContent = "В корзину"; }, 700);
+    }
+</script>
+{% endblock %}
